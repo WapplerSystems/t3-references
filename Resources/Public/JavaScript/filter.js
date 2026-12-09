@@ -35,6 +35,44 @@
     var lichtkasten = null;
 
     /**
+     * Unterkante aller Leisten, die oben am Fenster kleben (fixierter oder
+     * mitlaufender Seitenkopf). Gemessen wird beim Scrollen selbst, weil sich
+     * solche Koepfe beim Scrollen oft verkleinern.
+     */
+    function kopfHoehe() {
+        var unterkante = 0;
+        document.querySelectorAll('header, .sticky-top, .fixed-top').forEach(function (leiste) {
+            var lage = window.getComputedStyle(leiste).position;
+            if (lage !== 'fixed' && lage !== 'sticky') {
+                return;
+            }
+            var rahmen = leiste.getBoundingClientRect();
+            if (rahmen.top <= 0 && rahmen.bottom > unterkante) {
+                unterkante = rahmen.bottom;
+            }
+        });
+        return unterkante;
+    }
+
+    /**
+     * Nach dem Blaettern stuende man sonst am Fuss der neuen Seite, dort wo
+     * vorher der Pager war. Wir scrollen an den Anfang des Referenzblocks -
+     * aber nur, wenn der nicht ohnehin zu sehen ist.
+     */
+    function anDenAnfang(ziel) {
+        var abstand = kopfHoehe() + 16;
+        var oben = ziel.getBoundingClientRect().top;
+        if (oben >= abstand && oben < window.innerHeight / 3) {
+            return;
+        }
+        var ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({
+            top: Math.max(0, window.pageYOffset + oben - abstand),
+            behavior: ruhig ? 'auto' : 'smooth'
+        });
+    }
+
+    /**
      * Die Geraetevorschauen oeffnen sich in GLightbox. Das Sitepaket bindet die
      * Bibliothek einmal beim Laden an die damals vorhandenen Verweise - nach dem
      * Austausch der Liste sind das nicht mehr dieselben. Ohne das hier springt
@@ -276,6 +314,9 @@
             };
             feldernZuweisen(stand);
             standSetzen(stand);
+            if (verweis.classList.contains('reference__pagination-link')) {
+                anDenAnfang(formular);
+            }
         });
 
         window.addEventListener('hashchange', function () {
