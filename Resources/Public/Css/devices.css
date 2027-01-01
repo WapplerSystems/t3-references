@@ -127,13 +127,20 @@
     }
 }
 
-/* Reiter am linken Rand, der das Panel oeffnet. Dunkel statt in der
+/* Reiter am rechten Rand, der das Panel oeffnet. Dunkel statt in der
    Akzentfarbe: weisse Schrift auf einer hellen Markenfarbe faellt beim
-   Kontrast oft durch. */
+   Kontrast oft durch.
+
+   top in svh statt in Prozent: mobile Browser blenden beim Scrollen ihre
+   Adressleiste ein und aus und aendern damit die Hoehe des Fensters. 50 %
+   davon wandert jedes Mal mit - der Reiter sprang beim Richtungswechsel um
+   die halbe Hoehe der Leiste. 50svh bezieht sich auf die kleinste
+   Fensterhoehe und bleibt stehen. */
 .reference__filter-toggle {
     position: fixed;
-    left: 0;
+    right: 0;
     top: 50%;
+    top: 50svh;
     z-index: 1030;
     display: flex;
     flex-direction: column;
@@ -145,7 +152,7 @@
     min-width: 2.25rem;
     padding: 0.8rem 0.35rem;
     border: 0;
-    border-radius: 0 0.6rem 0.6rem 0;
+    border-radius: 0.6rem 0 0 0.6rem;
     background: #1c1c1e;
     color: #fff;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
@@ -184,7 +191,7 @@
 
 /* Ausserhalb der Liste schiebt sich der Reiter aus dem Bild. */
 .reference__filter-toggle--weg {
-    transform: translate(-110%, -50%);
+    transform: translate(110%, -50%);
     opacity: 0;
     pointer-events: none;
 }

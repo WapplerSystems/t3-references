@@ -28,10 +28,10 @@
             Auf dem Telefon nimmt die Leiste mit vier Auswahlfeldern fast einen
             ganzen Bildschirm ein, bevor die erste Referenz kommt. Unterhalb von
             768 Pixeln steht sie deshalb in einem seitlichen Panel
-            (offcanvas-md), geoeffnet ueber einen Reiter am linken Rand, der nur
-            zu sehen ist, solange die Liste im Bild ist. Ab 768 Pixeln ist
-            offcanvas-md ein gewoehnlicher Block und die Leiste steht wie bisher
-            ueber der Liste. Links, weil das Menue rechts aufgeht.
+            (offcanvas-md), geoeffnet ueber einen Reiter am rechten Rand, der nur
+            zu sehen ist, solange die Liste im Bild ist. Das Panel kommt von
+            derselben Seite wie der Reiter. Ab 768 Pixeln ist offcanvas-md ein
+            gewoehnlicher Block und die Leiste steht wie bisher ueber der Liste.
         </f:comment>
         <button type="button" class="reference__filter-toggle d-md-none" data-bs-toggle="offcanvas" data-bs-target="#reference-filter-{contentElementUid}" aria-controls="reference-filter-{contentElementUid}" data-reference-filter-toggle="{contentElementUid}">
             <svg class="reference__filter-toggle-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 .8 1.6L15 13.3V19a1 1 0 0 1-.55.9l-4 2A1 1 0 0 1 9 21v-7.7L3.2 5.6A1 1 0 0 1 3 5Z"/></svg>
@@ -39,7 +39,7 @@
             <span class="reference__filter-toggle-count" data-reference-filter-count{f:if(condition: activeFilterCount, else: ' hidden')}>{activeFilterCount}</span>
         </button>
 
-        <div class="offcanvas-md offcanvas-start reference__filter-panel" tabindex="-1" id="reference-filter-{contentElementUid}" aria-labelledby="reference-filter-title-{contentElementUid}">
+        <div class="offcanvas-md offcanvas-end reference__filter-panel" tabindex="-1" id="reference-filter-{contentElementUid}" aria-labelledby="reference-filter-title-{contentElementUid}">
             <div class="offcanvas-header">
                 <h2 class="offcanvas-title h5" id="reference-filter-title-{contentElementUid}"><f:translate key="reference_list.filter.title" /></h2>
                 <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#reference-filter-{contentElementUid}" aria-label="{f:translate(key: 'reference_list.filter.close')}"></button>
