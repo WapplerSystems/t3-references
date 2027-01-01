@@ -747,6 +747,21 @@
         max-width: 220px;
         margin: 0 auto;
     }
+
+    /* Gestapelt wurde jede Referenz mehrere Bildschirme lang. Auf dem Handy
+       deshalb nur ein Geraet: der Laptop - er zeigt die Desktop-Fassung der
+       Website und ist im Querformat am kompaktesten. Fehlt er, bleibt das
+       erste vorhandene Geraet stehen. Die Einzelgeraete stehen weiterhin in
+       der Grossansicht (Lightbox). */
+    .device-showcase:not(.device-showcase--solo):has(.device-showcase__laptop) .device-showcase__screen:not(.device-showcase__laptop),
+    .device-showcase:not(.device-showcase--solo):not(:has(.device-showcase__laptop)) .device-showcase__screen ~ .device-showcase__screen {
+        display: none;
+    }
+
+    /* Platz fuer den Laptopfuss, der unter dem Rahmen herausragt */
+    .device-showcase:not(.device-showcase--solo) .device-showcase__laptop {
+        margin-bottom: 7%;
+    }
 }
 
 /* Waehrend die Liste nachgeladen wird: sichtbar genug, dass klar ist, es
