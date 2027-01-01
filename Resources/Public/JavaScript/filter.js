@@ -114,6 +114,21 @@
         var elementUid = formular.dataset.referenceCe;
         var laufend = null;
 
+        // uid -> [Gruppe, Titel] fuer alle Kategorien, auch die gerade nicht
+        // waehlbaren (siehe feldernZuweisen).
+        var kategorien = {};
+        try {
+            kategorien = JSON.parse(formular.dataset.referenceCategories || '{}');
+        } catch (e) {
+            kategorien = {};
+        }
+
+        var reiter = document.querySelector('[data-reference-filter-toggle="' + elementUid + '"]');
+        var zaehler = reiter ? reiter.querySelector('[data-reference-filter-count]') : null;
+        var panel = document.getElementById('reference-filter-' + elementUid);
+        var anzeigen = panel ? panel.querySelector('[data-reference-show]') : null;
+        var geaendertImPanel = false;
+
         // Der Knopf bleibt im Markup, damit er ohne JavaScript da ist; hier
         // uebernimmt die Auswahl selbst.
         var knopf = formular.querySelector('[data-reference-submit]');
@@ -170,18 +185,79 @@
             return teile.length ? '#' + teile.join('&') : '';
         }
 
-        /** Setzt die Auswahlfelder auf den Stand; unbekannte Werte fallen weg. */
+        /**
+         * Setzt die Auswahlfelder auf den Stand; unbekannte Werte fallen weg.
+         *
+         * Die Felder bieten nur an, was zur aktuellen Auswahl passt. Ein
+         * Stand aus dem Verlauf oder einer geteilten Adresse kann deshalb eine
+         * Kategorie enthalten, die im Feld gerade fehlt - dann wird sie ueber
+         * die Gesamtliste dem richtigen Feld zugeordnet und vorlaeufig
+         * eingefuegt. Das Nachladen danach bringt die passenden Optionen.
+         */
         function feldernZuweisen(stand) {
             var uebrig = stand.kategorien.slice();
             felder().forEach(function (feld) {
+                var gruppe = gruppeVon(feld);
                 var passend = uebrig.find(function (uid) {
-                    return feld.querySelector('option[value="' + uid + '"]');
+                    return feld.querySelector('option[value="' + uid + '"]')
+                        || (kategorien[uid] && String(kategorien[uid][0]) === gruppe);
                 });
+                if (passend && !feld.querySelector('option[value="' + passend + '"]')) {
+                    feld.add(new Option(kategorien[passend][1], passend));
+                    feld.closest('.reference-filter-field').classList.remove('d-none');
+                }
                 feld.value = passend || '';
                 if (passend) {
                     uebrig.splice(uebrig.indexOf(passend), 1);
                 }
             });
+            zaehlerAktualisieren();
+        }
+
+        /** Optionen und sichtbare Felder aus der nachgeladenen Leiste uebernehmen. */
+        function optionenAbgleichen(geholt) {
+            var neueLeiste = geholt.querySelector('form[data-reference-filter="form"]');
+            if (!neueLeiste) {
+                return;
+            }
+            felder().forEach(function (feld) {
+                var neu = neueLeiste.querySelector('select[name="' + feld.name + '"]');
+                if (!neu) {
+                    return;
+                }
+                if (neu.innerHTML !== feld.innerHTML) {
+                    var wert = feld.value;
+                    feld.innerHTML = neu.innerHTML;
+                    feld.value = wert;
+                }
+                var leer = neu.closest('.reference-filter-field').classList.contains('d-none');
+                feld.closest('.reference-filter-field').classList.toggle('d-none', leer);
+            });
+        }
+
+        function zaehlerAktualisieren() {
+            if (!zaehler) {
+                return;
+            }
+            var anzahl = felder().filter(function (feld) { return feld.value; }).length;
+            var land = formular.querySelector('select[name$="[country]"]');
+            if (land && land.value) {
+                anzahl++;
+            }
+            zaehler.textContent = anzahl;
+            zaehler.hidden = anzahl === 0;
+        }
+
+        function trefferAnzeigen() {
+            if (!anzeigen) {
+                return;
+            }
+            var anzahl = parseInt(ergebnisse.getAttribute('data-reference-total'), 10);
+            if (isNaN(anzahl)) {
+                return;
+            }
+            var vorlage = anzahl === 1 ? anzeigen.dataset.labelOne : anzeigen.dataset.labelMany;
+            anzeigen.textContent = vorlage.replace('%d', anzahl);
         }
 
         /** Adresse des Ausschnitts zum aktuellen Stand der Felder. */
@@ -241,7 +317,11 @@
                         throw new Error('Ergebnisbereich nicht in der Antwort');
                     }
                     ergebnisse.innerHTML = neu.innerHTML;
+                    ergebnisse.setAttribute('data-reference-total', neu.getAttribute('data-reference-total') || '');
+                    optionenAbgleichen(geholt);
+                    trefferAnzeigen();
                     lichtkastenNeuBinden();
+                    ergebnisse.dispatchEvent(new CustomEvent('references:updated', { bubbles: true }));
                 })
                 .catch(function (fehler) {
                     if (fehler.name === 'AbortError') {
@@ -282,9 +362,31 @@
 
         formular.addEventListener('change', function (ereignis) {
             if (ereignis.target.tagName === 'SELECT') {
+                geaendertImPanel = true;
+                zaehlerAktualisieren();
                 standSetzen(standAusFeldern());
             }
         });
+
+        // Wer im Panel gefiltert hat und es schliesst, soll die neue Liste
+        // von ihrem Anfang an sehen, nicht mitten in der alten.
+        if (panel) {
+            panel.addEventListener('hidden.bs.offcanvas', function () {
+                if (geaendertImPanel) {
+                    geaendertImPanel = false;
+                    anDenAnfang(ergebnisse);
+                }
+            });
+        }
+
+        // Der Reiter schwebt nur, solange die Liste im Bild ist - ueber dem
+        // Seitenkopf oder dem Fuss waere er ein Fremdkoerper.
+        if (reiter && 'IntersectionObserver' in window) {
+            reiter.classList.add('reference__filter-toggle--weg');
+            new IntersectionObserver(function (eintraege) {
+                reiter.classList.toggle('reference__filter-toggle--weg', !eintraege[0].isIntersecting);
+            }).observe(ergebnisse);
+        }
 
         formular.addEventListener('submit', function (ereignis) {
             ereignis.preventDefault();
@@ -315,7 +417,10 @@
             feldernZuweisen(stand);
             standSetzen(stand);
             if (verweis.classList.contains('reference__pagination-link')) {
-                anDenAnfang(formular);
+                // Mobil liegt die Leiste im Panel ausserhalb des Seitenflusses -
+                // dann ist der Anfang der Liste das Ziel.
+                var imPanel = panel && window.getComputedStyle(panel).position === 'fixed';
+                anDenAnfang(imPanel ? ergebnisse : formular);
             }
         });
 

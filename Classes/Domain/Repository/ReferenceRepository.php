@@ -69,13 +69,19 @@ class ReferenceRepository extends Repository
     }
 
     /**
-     * Category groups (top-level categories below the "categories" field's tree root) together with
-     * the child categories that are actually assigned to at least one reference, for building the
-     * filter dropdowns dynamically — one per group, without any group/category being hardcoded.
+     * Category groups (top-level categories below the "categories" field's tree root) with their
+     * child categories, for building the filter dropdowns - one per group, nothing hardcoded.
      *
-     * @return array<int, array{uid: int, title: string, options: array<int, array{uid: int, title: string}>}>
+     * Only categories of visible references count. Each option also says whether choosing it
+     * would still leave at least one reference, given what is selected in the *other* groups,
+     * the plugin's fixed categories and the country: a filter offering "Kommune" next to
+     * "Magento" when no such project exists only leads to an empty list.
+     *
+     * @param array<int, int|string> $selectedCategoryUids One selected category uid per group, keyed by group uid
+     * @param int[] $presetCategoryUids Categories fixed in the plugin (OR-combined)
+     * @return array<int, array{uid: int, title: string, options: array<int, array{uid: int, title: string, available: bool}>}>
      */
-    public function findCategoryGroups(): array
+    public function findCategoryGroups(array $selectedCategoryUids = [], ?int $country = null, array $presetCategoryUids = []): array
     {
         $startingPoints = (string)($GLOBALS['TCA']['tx_references_domain_model_reference']['columns']['categories']['config']['treeConfig']['startingPoints'] ?? '0');
         $rootUid = (int)explode(',', $startingPoints)[0];
@@ -88,12 +94,14 @@ class ReferenceRepository extends Repository
         // zu - das ist intern nuetzlich, geht aber Besucher nichts an. Ein
         // Haken an der Kategorie "Partner" nimmt die Auswahlliste heraus und
         // laesst die Zuordnungen stehen.
+        // Dieselben Einschraenkungen gelten fuer die Referenzen selbst: eine
+        // versteckte oder geloeschte Referenz darf keine Option am Leben halten.
         $queryBuilder->getRestrictions()->removeAll()
             ->add(GeneralUtility::makeInstance(DeletedRestriction::class))
             ->add(GeneralUtility::makeInstance(HiddenRestriction::class));
 
         $rows = $queryBuilder
-            ->select('grp.uid AS group_uid', 'grp.title AS group_title', 'child.uid AS uid', 'child.title AS title')
+            ->select('grp.uid AS group_uid', 'grp.title AS group_title', 'child.uid AS uid', 'child.title AS title', 'ref.uid AS reference', 'ref.country AS country')
             ->from('sys_category', 'grp')
             ->join('grp', 'sys_category', 'child', $queryBuilder->expr()->eq('child.parent', $queryBuilder->quoteIdentifier('grp.uid')))
             ->join(
@@ -102,34 +110,83 @@ class ReferenceRepository extends Repository
                 'mm',
                 $queryBuilder->expr()->eq('mm.uid_local', $queryBuilder->quoteIdentifier('child.uid'))
             )
+            ->join(
+                'mm',
+                'tx_references_domain_model_reference',
+                'ref',
+                $queryBuilder->expr()->eq('ref.uid', $queryBuilder->quoteIdentifier('mm.uid_foreign'))
+            )
             ->where(
                 $queryBuilder->expr()->eq('grp.parent', $queryBuilder->createNamedParameter($rootUid, ParameterType::INTEGER)),
                 $queryBuilder->expr()->eq('mm.tablenames', $queryBuilder->createNamedParameter('tx_references_domain_model_reference')),
                 $queryBuilder->expr()->eq('mm.fieldname', $queryBuilder->createNamedParameter('categories'))
             )
-            ->groupBy('grp.uid', 'grp.title', 'grp.sorting', 'child.uid', 'child.title')
             ->orderBy('grp.sorting')
             ->addOrderBy('child.title')
             ->executeQuery()
             ->fetchAllAssociative();
 
         $groups = [];
+        $groupOfCategory = [];
+        $categoriesOfReference = [];
+        $countryOfReference = [];
         foreach ($rows as $row) {
             $groupUid = (int)$row['group_uid'];
-            if (!isset($groups[$groupUid])) {
-                $groups[$groupUid] = [
-                    'uid' => $groupUid,
-                    'title' => $row['group_title'],
-                    'options' => [],
-                ];
-            }
-            $groups[$groupUid]['options'][] = [
-                'uid' => (int)$row['uid'],
-                'title' => $row['title'],
-            ];
+            $categoryUid = (int)$row['uid'];
+            $referenceUid = (int)$row['reference'];
+
+            $groups[$groupUid] ??= ['uid' => $groupUid, 'title' => $row['group_title'], 'options' => []];
+            $groups[$groupUid]['options'][$categoryUid] ??= ['uid' => $categoryUid, 'title' => $row['title'], 'available' => false];
+            $groupOfCategory[$categoryUid] = $groupUid;
+            $categoriesOfReference[$referenceUid][$categoryUid] = true;
+            $countryOfReference[$referenceUid] = (int)$row['country'];
         }
 
-        return array_values($groups);
+        $selected = [];
+        foreach ($selectedCategoryUids as $groupUid => $categoryUid) {
+            if ((int)$categoryUid > 0) {
+                $selected[(int)$groupUid] = (int)$categoryUid;
+            }
+        }
+        $preset = array_filter(array_map('intval', $presetCategoryUids));
+        $filterByCountry = $country && ExtensionManagementUtility::isLoaded('static_info_tables');
+
+        foreach ($categoriesOfReference as $referenceUid => $categories) {
+            if ($preset !== [] && array_intersect_key($categories, array_flip($preset)) === []) {
+                continue;
+            }
+            if ($filterByCountry && $countryOfReference[$referenceUid] !== $country) {
+                continue;
+            }
+            // Eine Option ist waehlbar, wenn es eine Referenz gibt, die sie
+            // traegt und zugleich alle Auswahlen der *uebrigen* Gruppen
+            // erfuellt. Die eigene Gruppe bleibt aussen vor - sonst liesse
+            // sich eine getroffene Wahl nicht mehr gegen eine andere tauschen.
+            $unmetGroups = array_keys(array_filter($selected, static fn(int $uid): bool => !isset($categories[$uid])));
+            if (count($unmetGroups) > 1) {
+                continue;
+            }
+            foreach ($categories as $categoryUid => $_) {
+                $groupUid = $groupOfCategory[$categoryUid];
+                if ($unmetGroups === [] || $unmetGroups === [$groupUid]) {
+                    $groups[$groupUid]['options'][$categoryUid]['available'] = true;
+                }
+            }
+        }
+
+        // Eine getroffene Wahl bleibt immer sichtbar, auch wenn sie - etwa
+        // ueber eine alte Adresse - zu keinem Ergebnis mehr fuehrt. Sonst
+        // stuende in der Leiste "Bitte waehlen", waehrend die Liste filtert.
+        foreach ($selected as $groupUid => $categoryUid) {
+            if (isset($groups[$groupUid]['options'][$categoryUid])) {
+                $groups[$groupUid]['options'][$categoryUid]['available'] = true;
+            }
+        }
+
+        return array_values(array_map(static function (array $group): array {
+            $group['options'] = array_values($group['options']);
+            return $group;
+        }, $groups));
     }
 
     /**

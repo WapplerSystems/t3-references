@@ -19,6 +19,22 @@
 				<source>Active filters:</source>
 				<target>Aktive Filter:</target>
 			</trans-unit>
+			<trans-unit id="reference_list.filter.title" resname="reference_list.filter.title">
+				<source>Filter</source>
+				<target>Filter</target>
+			</trans-unit>
+			<trans-unit id="reference_list.filter.close" resname="reference_list.filter.close">
+				<source>Close filter</source>
+				<target>Filter schließen</target>
+			</trans-unit>
+			<trans-unit id="reference_list.filter.showOne" resname="reference_list.filter.showOne">
+				<source>Show 1 reference</source>
+				<target>1 Referenz anzeigen</target>
+			</trans-unit>
+			<trans-unit id="reference_list.filter.showMany" resname="reference_list.filter.showMany">
+				<source>Show %d references</source>
+				<target>%d Referenzen anzeigen</target>
+			</trans-unit>
 			<trans-unit id="reference_list.filter.resetAll" resname="reference_list.filter.resetAll">
 				<source>Reset all</source>
 				<target>Alle zurücksetzen</target>

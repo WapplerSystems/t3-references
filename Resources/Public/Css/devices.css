@@ -49,9 +49,9 @@
    56 Pixel, "Technologie:" 80. Nebeneinander gesetzt beginnt jedes
    Auswahlfeld an einer anderen Stelle, und das Auge findet keine Linie.
    Deshalb hier die Beschriftung ueber das Feld, beide buendig links und ueber
-   die volle Breite. Ab 576 Pixeln stehen zwei Felder nebeneinander, dort
-   traegt die Zeilenform wieder. */
-@media (max-width: 575.98px) {
+   die volle Breite. Unter 768 Pixeln steht die Leiste im schmalen Panel
+   (siehe unten), ab 768 Pixeln traegt die Zeilenform wieder. */
+@media (max-width: 767.98px) {
     .reference__filter-bar {
         flex-direction: column;
         align-items: stretch;
@@ -92,6 +92,106 @@
         white-space: normal;
         font-weight: 600;
         color: #4a4a4f;
+    }
+}
+
+/* Mobiles Filterpanel (offcanvas-md aus Bootstrap). Ab 768 Pixeln macht
+   Bootstrap daraus einen gewoehnlichen Block; der Koerper wird dann ein
+   Flex-Container ohne Innenabstand, in dem die Leiste die volle Breite
+   braucht. */
+@media (min-width: 768px) {
+    .reference__filter-panel .reference__filter-bar {
+        flex: 1 1 auto;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .reference__filter-panel {
+        --bs-offcanvas-width: min(22rem, 88vw);
+        --bs-offcanvas-bg: #fff;
+    }
+
+    /* Im Panel ist das Panel selbst die Karte - Rahmen und Abstand der
+       Leiste wuerden eine zweite darin zeichnen. */
+    .reference__filter-panel .reference__filter-bar {
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        margin: 0;
+        background: none;
+    }
+
+    .reference__filter-panel-footer {
+        padding: 1rem;
+        border-top: 1px solid #e5e5e7;
+    }
+}
+
+/* Reiter am linken Rand, der das Panel oeffnet. Dunkel statt in der
+   Akzentfarbe: weisse Schrift auf einer hellen Markenfarbe faellt beim
+   Kontrast oft durch. */
+.reference__filter-toggle {
+    position: fixed;
+    left: 0;
+    top: 50%;
+    z-index: 1030;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    /* Schmal gehalten, weil der Reiter ueber dem Text schwebt; 2.25rem
+       plus Schatten bleiben gut zu treffen, die Hoehe reicht weit ueber
+       die empfohlenen 44 Pixel. */
+    min-width: 2.25rem;
+    padding: 0.8rem 0.35rem;
+    border: 0;
+    border-radius: 0 0.6rem 0.6rem 0;
+    background: #1c1c1e;
+    color: #fff;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    transform: translateY(-50%);
+    transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.reference__filter-toggle:focus-visible {
+    outline: 3px solid #0a84ff;
+    outline-offset: 2px;
+}
+
+.reference__filter-toggle-label {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.reference__filter-toggle-count {
+    min-width: 1.35rem;
+    padding: 0.1rem 0.35rem;
+    border-radius: 999px;
+    background: #fff;
+    color: #1c1c1e;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+}
+
+.reference__filter-toggle-count[hidden] {
+    display: none;
+}
+
+/* Ausserhalb der Liste schiebt sich der Reiter aus dem Bild. */
+.reference__filter-toggle--weg {
+    transform: translate(-110%, -50%);
+    opacity: 0;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .reference__filter-toggle {
+        transition: none;
     }
 }
 
@@ -705,62 +805,101 @@
     border-radius: 2px 0 0 2px;
 }
 
-/* Below ~576px the overlap gets too cramped — fall back to stacked cards.
+/* Unter 576 Pixeln ist die Collage zu eng: die Geraete ueberlappen sich so
+   stark, dass keins mehr zu erkennen ist. Statt sie zu stapeln (jede Referenz
+   waere dann mehrere Bildschirme lang) laufen sie hier als Slider zum Wischen
+   nebeneinander - alle vier Formate bleiben zu sehen, in der Hoehe eines
+   einzigen.
+
+   Jedes Geraet ist selbst ein Slide. Seine Breite ist in Prozent des Sliders
+   gesetzt und sein seitlicher Rand so gewaehlt, dass jeder Slide zusammen 88 %
+   belegt: Tablet und Telefon sind schmal, fuellen mit dem Rand aber dieselbe
+   Flaeche wie der Monitor. Die fehlenden 12 % verteilen sich auf beide Seiten,
+   dort schaut der Nachbar herein - das zeigt, dass es weitergeht.
+
    Ausgenommen sind die Einzelgeraete der Grossansicht (--solo): dort steht
-   nur ein Geraet, es gibt nichts zu stapeln, und es soll seine eigene
-   Hoechstbreite behalten. */
+   nur ein Geraet und es soll seine eigene Hoechstbreite behalten. */
 @media (max-width: 575.98px) {
     .device-showcase:not(.device-showcase--solo) {
         max-width: 100%;
         aspect-ratio: auto;
         display: flex;
-        flex-direction: column;
-        gap: 1.25rem;
+        align-items: center;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+        /* Oben Platz fuer den Schatten, unten fuer Fuss und Sockel: der
+           Slider schneidet alles ab, was aus ihm herausragt. */
+        padding: 0.75rem 6% 2rem;
+    }
+
+    .device-showcase:not(.device-showcase--solo)::-webkit-scrollbar {
+        display: none;
     }
 
     /* relative, nicht static: die Standfuesse, Kerben und Kamerapunkte sind
        absolut positionierte Pseudoelemente. Bei static ist der Rahmen kein
        umschliessender Block mehr, sie rutschen an einen weit entfernten
-       Vorfahren - sichtbar als schwarzer Balken quer ueber dem Bildschirm. */
+       Vorfahren - sichtbar als schwarzer Balken quer ueber dem Bildschirm.
+       inset: auto, weil die Versatzwerte aus der Collage stammen und bei
+       relative den Rahmen verschieben statt ihn zu platzieren. */
     .device-showcase:not(.device-showcase--solo) .device-showcase__screen {
         position: relative;
-        /* Die Versatzwerte stammen aus der Collage, wo die Rahmen absolut
-           liegen. Bei relative verschieben sie den Rahmen, statt ihn zu
-           platzieren - Tablet und Telefon rutschten nach rechts aus dem
-           Kasten. Im Stapel wird gar nicht versetzt. */
         inset: auto;
-        width: 100% !important;
-        aspect-ratio: 16 / 9;
+        flex: 0 0 auto;
+        scroll-snap-align: center;
     }
 
-    /* Der Laptopfuss steht links und rechts 7 % ueber den Rahmen hinaus. In der
-       Collage faellt das nicht auf, weil der Laptop dort nur 48 % breit ist -
-       gestapelt nimmt er die volle Breite und der Fuss ragt aus dem Kasten.
-       86 % lassen ihm genau den Platz, den er braucht. */
+    .device-showcase:not(.device-showcase--solo) .device-showcase__desktop {
+        width: 80%;
+        margin-inline: 4%;
+    }
+
+    /* Der Laptopfuss steht links und rechts 7 % ueber den Rahmen hinaus, der
+       Rand von 9 % laesst ihm den Platz. */
     .device-showcase:not(.device-showcase--solo) .device-showcase__laptop {
-        max-width: 86%;
-        margin: 0 auto;
+        width: 70%;
+        margin-inline: 9%;
+    }
+
+    .device-showcase:not(.device-showcase--solo) .device-showcase__tablet {
+        width: 38%;
+        margin-inline: 25%;
     }
 
     .device-showcase:not(.device-showcase--solo) .device-showcase__phone {
-        aspect-ratio: 9 / 19;
-        max-width: 220px;
-        margin: 0 auto;
+        width: 24%;
+        margin-inline: 32%;
+    }
+}
+
+/* Punkte unter dem Slider: welches Geraet gerade zu sehen ist. Sie zeigen nur
+   an und sind keine Bedienelemente - der Slider liegt im Link zur
+   Grossansicht, und Knoepfe darin waeren ungueltiges Markup. */
+.device-showcase__dots {
+    display: none;
+}
+
+@media (max-width: 575.98px) {
+    .device-showcase__dots {
+        display: flex;
+        justify-content: center;
+        gap: 0.5rem;
+        margin: -1.25rem 0 1rem;
     }
 
-    /* Gestapelt wurde jede Referenz mehrere Bildschirme lang. Auf dem Handy
-       deshalb nur ein Geraet: der Laptop - er zeigt die Desktop-Fassung der
-       Website und ist im Querformat am kompaktesten. Fehlt er, bleibt das
-       erste vorhandene Geraet stehen. Die Einzelgeraete stehen weiterhin in
-       der Grossansicht (Lightbox). */
-    .device-showcase:not(.device-showcase--solo):has(.device-showcase__laptop) .device-showcase__screen:not(.device-showcase__laptop),
-    .device-showcase:not(.device-showcase--solo):not(:has(.device-showcase__laptop)) .device-showcase__screen ~ .device-showcase__screen {
-        display: none;
+    .device-showcase__dots span {
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 50%;
+        background: #c7c7cc;
+        transition: background-color 0.2s ease, transform 0.2s ease;
     }
 
-    /* Platz fuer den Laptopfuss, der unter dem Rahmen herausragt */
-    .device-showcase:not(.device-showcase--solo) .device-showcase__laptop {
-        margin-bottom: 7%;
+    .device-showcase__dots span.is-active {
+        background: #4a4a4f;
+        transform: scale(1.25);
     }
 }
 

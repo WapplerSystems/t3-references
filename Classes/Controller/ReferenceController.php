@@ -39,11 +39,21 @@ class ReferenceController extends ActionController
         $paginator = new QueryResultPaginator($references, $currentPage, $itemsPerPage);
         $pagination = new SimplePagination($paginator);
 
-        $categoryGroups = $showFilter ? $this->referenceRepository->findCategoryGroups() : [];
+        $categoryGroups = $showFilter ? $this->referenceRepository->findCategoryGroups($categories, $country, $presetCategories) : [];
         $countryFilterOptions = $showFilter ? $this->referenceRepository->findUsedCountries() : [];
 
         $activeFilters = [];
+        // Alle Kategorien mit ihrer Gruppe, auch die gerade nicht waehlbaren:
+        // das Skript braucht sie, um eine geteilte oder per Zurueck
+        // aufgerufene Auswahl in die Felder zu schreiben, deren Optionen
+        // inzwischen enger sind.
+        $categoryMap = [];
         foreach ($categoryGroups as &$group) {
+            $group['availableOptions'] = array_values(array_filter($group['options'], static fn(array $option): bool => $option['available']));
+            foreach ($group['options'] as $option) {
+                $categoryMap[$option['uid']] = [$group['uid'], $option['title']];
+            }
+
             $selectedUid = isset($categories[$group['uid']]) ? (int)$categories[$group['uid']] : null;
             $group['selectedUid'] = $selectedUid;
             $group['selectedLabel'] = $this->findOptionLabel($group['options'], $selectedUid, 'title');
@@ -69,6 +79,9 @@ class ReferenceController extends ActionController
             'selectedCountry' => $country,
             'selectedCountryLabel' => $this->findOptionLabel($countryFilterOptions, $country, 'cn_short_en'),
             'activeFilters' => $activeFilters,
+            'activeFilterCount' => count($activeFilters) + ($country ? 1 : 0),
+            'categoryMapJson' => json_encode($categoryMap, JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT),
+            'totalCount' => $references->count(),
             'showFilter' => $showFilter,
             // Damit mehrere Listen auf einer Seite sich nicht gegenseitig
             // nachladen, traegt jeder Ergebnisbereich die uid seines
